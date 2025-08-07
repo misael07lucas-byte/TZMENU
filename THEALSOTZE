@@ -1,0 +1,152 @@
+-- LocalScript (StarterPlayerScripts)
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+-- GUI
+local gui = Instance.new("ScreenGui", LocalPlayer:WaitForChild("PlayerGui"))
+gui.Name = "TZMenuGUI"
+gui.ResetOnSpawn = false
+
+-- Botão TZMENU (para abrir/fechar menu)
+local toggleButton = Instance.new("TextButton", gui)
+toggleButton.Size = UDim2.new(0, 100, 0, 40)
+toggleButton.Position = UDim2.new(0, 10, 0, 10)
+toggleButton.Text = "TZMENU"
+toggleButton.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+toggleButton.TextColor3 = Color3.new(1, 1, 1)
+toggleButton.BorderSizePixel = 0
+
+-- Menu principal (caixa escondida até abrir)
+local menuFrame = Instance.new("Frame", gui)
+menuFrame.Size = UDim2.new(0, 200, 0, 100)
+menuFrame.Position = UDim2.new(0, 10, 0, 60)
+menuFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+menuFrame.Visible = false
+menuFrame.BorderSizePixel = 0
+
+-- Label AIM
+local aimLabel = Instance.new("TextLabel", menuFrame)
+aimLabel.Position = UDim2.new(0, 10, 0, 10)
+aimLabel.Size = UDim2.new(0, 50, 0, 20)
+aimLabel.Text = "AIM:"
+aimLabel.TextColor3 = Color3.new(1, 1, 1)
+aimLabel.BackgroundTransparency = 1
+
+-- Toggle AIM
+local aimToggle = Instance.new("TextButton", menuFrame)
+aimToggle.Position = UDim2.new(0, 70, 0, 10)
+aimToggle.Size = UDim2.new(0, 20, 0, 20)
+aimToggle.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+aimToggle.Text = ""
+
+-- Label ESP
+local espLabel = Instance.new("TextLabel", menuFrame)
+espLabel.Position = UDim2.new(0, 10, 0, 40)
+espLabel.Size = UDim2.new(0, 50, 0, 20)
+espLabel.Text = "ESP:"
+espLabel.TextColor3 = Color3.new(1, 1, 1)
+espLabel.BackgroundTransparency = 1
+
+-- Toggle ESP
+local espToggle = Instance.new("TextButton", menuFrame)
+espToggle.Position = UDim2.new(0, 70, 0, 40)
+espToggle.Size = UDim2.new(0, 20, 0, 20)
+espToggle.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+espToggle.Text = ""
+
+-- Lógica de abrir/fechar menu
+toggleButton.MouseButton1Click:Connect(function()
+	menuFrame.Visible = not menuFrame.Visible
+end)
+
+-- Ação do AIMLOCK
+local aimOn = false
+
+local function getClosestPlayer()
+	local closestPlayer = nil
+	local shortestDistance = math.huge
+
+	for _, plr in pairs(Players:GetPlayers()) do
+		if plr ~= LocalPlayer and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+			local pos = Camera:WorldToViewportPoint(plr.Character.HumanoidRootPart.Position)
+			local distance = (Vector2.new(pos.X, pos.Y) - Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)).Magnitude
+
+			if distance < shortestDistance then
+				shortestDistance = distance
+				closestPlayer = plr
+			end
+		end
+	end
+
+	return closestPlayer
+end
+
+RunService.RenderStepped:Connect(function()
+	if aimOn then
+		local target = getClosestPlayer()
+		if target and target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
+			Camera.CFrame = CFrame.new(Camera.CFrame.Position, target.Character.HumanoidRootPart.Position)
+		end
+	end
+end)
+
+aimToggle.MouseButton1Click:Connect(function()
+	aimOn = not aimOn
+	aimToggle.BackgroundColor3 = aimOn and Color3.fromRGB(255, 0, 0) or Color3.fromRGB(100, 100, 100)
+end)
+
+-- Ação do ESP
+local espOn = false
+local highlights = {}
+
+local function addESP(targetPlayer)
+	local highlight = Instance.new("Highlight")
+	highlight.FillColor = Color3.fromRGB(255, 0, 0)
+	highlight.OutlineColor = Color3.fromRGB(255, 0, 0)
+	highlight.FillTransparency = 0.5
+	highlight.OutlineTransparency = 0
+	highlight.Adornee = targetPlayer.Character
+	highlight.Parent = targetPlayer.Character
+	highlights[targetPlayer] = highlight
+end
+
+local function removeESP(targetPlayer)
+	if highlights[targetPlayer] then
+		highlights[targetPlayer]:Destroy()
+		highlights[targetPlayer] = nil
+	end
+end
+
+local function updateESP()
+	for _, plr in pairs(Players:GetPlayers()) do
+		if plr ~= LocalPlayer and plr.Character then
+			if espOn then
+				if not highlights[plr] then
+					addESP(plr)
+				end
+			else
+				removeESP(plr)
+			end
+		end
+	end
+end
+
+espToggle.MouseButton1Click:Connect(function()
+	espOn = not espOn
+	espToggle.BackgroundColor3 = espOn and Color3.fromRGB(255, 0, 0) or Color3.fromRGB(100, 100, 100)
+	updateESP()
+end)
+
+Players.PlayerAdded:Connect(function(plr)
+	plr.CharacterAdded:Connect(function()
+		if espOn then
+			task.wait(1)
+			addESP(plr)
+		end
+	end)
+end)
+
+Players.PlayerRemoving:Connect(removeESP)
